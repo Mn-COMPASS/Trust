@@ -1,1 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust Built or Trust Eroded</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:20px;font-family:'Brandon Text','Brandon Grotesque',Calibri,'Segoe UI',Lato,Helvetica,Arial,sans-serif;color:#53565A;background:#fff}
+  .wrap{max-width:800px;margin:0 auto}
+  h1{font-size:22px;color:#003865;margin:0 0 8px;line-height:1.3}
+  .lede{font-size:16px;line-height:1.65;margin:0 0 20px}
+  .status{font-size:14px;font-weight:bold;color:#53565A;margin:0 0 24px}
+  .item{border:1px solid #CCD7E0;border-left:6px solid #8D3F2B;background:#F7F7F6;padding:20px 24px;margin:0 0 14px}
+  .num{font-size:13px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#8D3F2B;margin:0 0 8px}
+  .sit{font-size:17px;font-weight:bold;color:#003865;line-height:1.5;margin:0 0 16px}
+  .choices{display:flex;flex-direction:column;gap:10px}
+  .choice{display:block;width:100%;text-align:left;font-family:inherit;font-size:16px;line-height:1.6;color:#53565A;background:#fff;border:1px solid #CCD7E0;border-radius:0;padding:14px 18px;cursor:pointer}
+  .choice:not([aria-disabled="true"]):hover{border-color:#8D3F2B;background:#FBF7F5}
+  .choice:focus-visible{outline:3px solid #003865;outline-offset:2px}
+  .choice .ltr{font-weight:bold;color:#8D3F2B;margin-right:8px}
+  .choice[aria-disabled="true"]{cursor:default}
+  .choice.right{border:2px solid #486F14;background:#F1F8E7}
+  .choice.right .ltr{color:#486F14}
+  .choice.wrong{border:2px solid #8D3F2B;background:#FBF0EC}
+  .choice.dim{border:2px solid #97999B;background:#F2F2F0}
+  .tag{display:block;font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;margin:8px 0 0}
+  .tag.r{color:#486F14}
+  .tag.w{color:#8D3F2B}
+  .why{margin:14px 0 0;padding:16px 20px;background:#E6EBF0;border-left:6px solid #003865;font-size:16px;line-height:1.7;display:none}
+  .why.show{display:block}
+  .why b{color:#003865}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 0}
+  button.act{font-family:inherit;font-size:15px;font-weight:bold;padding:10px 22px;border-radius:4px;cursor:pointer;border:1px solid #003865;background:#003865;color:#fff}
+  button.act.ghost{background:#fff;color:#003865}
+  .done{margin:26px 0 0;padding:20px 24px;background:#F1F8E7;border-left:6px solid #78BE21;display:none}
+  .done.show{display:block}
+  .done p{margin:0;font-size:16px;line-height:1.7}
+  .done .k{font-size:13px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#003865;margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Trust Built or Trust Eroded</h1>
+  <p class="lede">Five situations, two plausible moves each. Both are defensible. One builds trust and one quietly spends it. Pick the move you would make, and the reasoning appears.</p>
+  <p class="status" id="status" role="status">0 of 5 answered.</p>
+
+  <div id="items"></div>
+
+  <div class="done" id="done">
+    <p class="k">All five answered</p>
+    <p id="donetext"></p>
+  </div>
+
+  <div class="bar">
+    <button type="button" class="act ghost" id="reset">Start over</button>
+  </div>
+</div>
+
+<script>
+var ITEMS = [
+  { sit: 'A parent emails an angry complaint about a teacher.',
+    good: 'Reply with what you will do, by when, and then close the loop whether or not it went their way.',
+    bad: 'Reply that you will look into it, then follow up only if the parent writes again.',
+    why: 'Trust is built by the follow-up you make when no one is chasing you. The other move outsources the reminder to the parent, which teaches them that persistence, not merit, gets attention.',
+    goodIsA: true },
+  { sit: 'You are rolling out a new attendance policy.',
+    good: 'Ask three teachers most affected to read the draft first, then revise before announcing.',
+    bad: 'Announce it at a staff meeting with the reasoning and an open floor for questions.',
+    why: 'Voice before the fact beats explanation after it. Both moves are respectful, but only one lets people change the outcome, which is the difference between being informed and being included.',
+    goodIsA: false },
+  { sit: 'A student is sent to your office for the third time this month.',
+    good: 'Ask what happened, then ask what is going on for them outside of the incident.',
+    bad: 'Ask what happened, then apply the consequence the handbook specifies.',
+    why: 'This move treats repetition as information rather than defiance. The consequence may still apply, but a pattern this visible is usually telling you something the handbook cannot.',
+    goodIsA: false },
+  { sit: 'Test scores for one student group drop.',
+    good: 'Bring the data to that group\u2019s families and teachers and ask what they see in it.',
+    bad: 'Bring the data to your leadership team and ask what interventions to add.',
+    why: 'The other move can solve the wrong problem efficiently. Asking the people inside the data what it means slows the start and shortens the path.',
+    goodIsA: true },
+  { sit: 'A staff member challenges you publicly in a meeting.',
+    good: 'Thank them, and take the question seriously in the room.',
+    bad: 'Thank them, and offer to continue the conversation privately.',
+    why: 'Moving dissent offstage protects the meeting and costs you the room. Everyone watching learns whether disagreement is welcome or merely tolerated.',
+    goodIsA: false }
+];
+
+var KEY = 'crsl-m2-trust';
+var picked = {};
+
+function build() {
+  var host = document.getElementById('items');
+  host.innerHTML = '';
+  ITEMS.forEach(function (it, i) {
+    var first = it.goodIsA ? it.good : it.bad;
+    var second = it.goodIsA ? it.bad : it.good;
+    var d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML =
+      '<p class="num">Situation ' + (i + 1) + ' of 5</p>' +
+      '<p class="sit">' + it.sit + '</p>' +
+      '<div class="choices">' +
+        '<button type="button" class="choice" data-i="' + i + '" data-c="A"><span class="ltr">A.</span>' + first + '</button>' +
+        '<button type="button" class="choice" data-i="' + i + '" data-c="B"><span class="ltr">B.</span>' + second + '</button>' +
+      '</div>' +
+      '<div class="why" id="why' + i + '" role="status" aria-live="polite"></div>';
+    host.appendChild(d);
+  });
+}
+
+function reveal(i, chosen) {
+  var it = ITEMS[i];
+  var goodLetter = it.goodIsA ? 'A' : 'B';
+  var btns = document.querySelectorAll('.choice[data-i="' + i + '"]');
+  Array.prototype.forEach.call(btns, function (b) {
+    var c = b.getAttribute('data-c');
+    b.setAttribute('aria-disabled', 'true');
+    if (c === goodLetter) {
+      b.className = 'choice right';
+      b.insertAdjacentHTML('beforeend', '<span class="tag r">Builds trust</span>');
+    } else {
+      b.className = chosen === c ? 'choice wrong' : 'choice dim';
+      b.insertAdjacentHTML('beforeend', '<span class="tag w">Spends trust</span>');
+    }
+  });
+  var why = document.getElementById('why' + i);
+  why.innerHTML = (chosen === goodLetter
+    ? '<b>That is the trust-building move.</b> '
+    : '<b>' + goodLetter + ' is the trust-building move.</b> ') + it.why;
+  why.className = 'why show';
+}
+
+function update() {
+  var n = Object.keys(picked).length;
+  document.getElementById('status').textContent = n + ' of 5 answered.';
+  var done = document.getElementById('done');
+  if (n === 5) {
+    var right = 0;
+    ITEMS.forEach(function (it, i) { if (picked[i] === (it.goodIsA ? 'A' : 'B')) right++; });
+    document.getElementById('donetext').textContent =
+      'You chose the trust-building move in ' + right + ' of 5 situations. The score matters less than the pattern: look back at the ones you missed and ask what they had in common. Most leaders miss in one direction, either protecting the room or protecting the process.';
+    done.className = 'done show';
+  } else {
+    done.className = 'done';
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(picked)); } catch (e) {}
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('.choice') : null;
+  if (!b || b.getAttribute('aria-disabled') === 'true') return;
+  var i = Number(b.getAttribute('data-i'));
+  if (picked[i]) return;
+  picked[i] = b.getAttribute('data-c');
+  reveal(i, picked[i]);
+  update();
+});
+
+document.getElementById('reset').addEventListener('click', function () {
+  picked = {};
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  build();
+  update();
+});
+
+build();
+try {
+  var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved) {
+    picked = saved;
+    Object.keys(picked).forEach(function (i) { reveal(Number(i), picked[i]); });
+  }
+} catch (e) {}
+update();
+</script>
+</body>
+</html>
 
